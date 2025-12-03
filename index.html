@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>QCM CACES – Les risques divers</title>
+<style>
+  /* ---------- Thème & layout ---------- */
+  :root { --orange:#ff6600; --noir:#222; --gris:#f3f3f3; }
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: var(--gris);
+    color: var(--noir);
+    margin: 0;
+    min-height: 100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    padding:16px;
+    box-sizing:border-box;
+  }
+
+  .banner { background:var(--noir); color:#fff; padding:10px; border-radius:10px; text-align:center; font-weight:700; margin-bottom:15px; width:100%; max-width:820px; box-sizing:border-box; }
+  h1 { color:var(--orange); margin:8px 0; text-align:center; }
+  .subtitle { color:#555; text-align:center; margin-bottom:18px; }
+
+  /* Card question */
+  .question {
+    background:#fff;
+    padding:16px;
+    margin:8px auto;
+    border-left:8px solid var(--orange);
+    border-radius:10px;
+    box-shadow:0 3px 6px rgba(0,0,0,0.08);
+    width:100%;
+    max-width:820px;
+    box-sizing:border-box;
+    text-align:center;
+  }
+  .question p { font-weight:600; margin:8px 0; }
+
+  /* Réponses (liste) */
+  .answers { display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:6px; }
+  .answers label {
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    width:100%; max-width:520px; padding:8px 10px; border-radius:8px; cursor:pointer;
+    border:1px solid #eee;
+  }
+  .answers input[type="radio"] { transform:scale(1.05); }
+
+  /* Boutons */
+  button {
+    background:var(--orange);
+    color:#fff;
+    border:none;
+    padding:10px 18px;
+    border-radius:8px;
+    font-size:1rem;
+    cursor:pointer;
+  }
+  button[disabled] { opacity:0.6; cursor:default; }
+  button:hover:not([disabled]) { background:#e65c00; }
+
+  .footer { text-align:center; color:#777; margin-top:20px; font-size:0.9rem; }
+
+  @media (max-width:600px) {
+    .question{ padding:14px; max-width:95%; }
+    .answers label{ max-width:100%; }
+    button{ padding:10px 14px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Banniere + titre -->
+  <div class="banner" id="quizBanner">🚧 Les risques divers 🚜</div>
+  <h1>ÉVALUATION</h1>
+  <p class="subtitle" id="quizSubtitle">Répondez aux questions tirées au hasard</p>
+
+  <!-- Ecran d'accueil : saisie du nom -->
+  <div id="intro" style="width:100%; max-width:820px; display:flex; justify-content:center;">
+    <div class="question" style="text-align:center;">
+      <p><strong>Bienvenue</strong></p>
+      <p>Merci d'indiquer votre nom (pas le prénom) avant de commencer :</p>
+      <input id="candidateName" type="text" placeholder="Nom de l'élève"
+             style="padding:8px; width:80%; max-width:320px; border-radius:6px; border:1px solid #ccc;">
+      <div style="margin-top:12px;">
+        <button id="startBtn" disabled>➡️ Suivant</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Conteneur des questions rendu dynamiquement -->
+  <div id="quiz" style="width:100%; max-width:820px; min-height:220px; display:none; align-items:center; justify-content:center;"></div>
+
+  <!-- Zone d'état et bouton 'nouvelle évaluation' -->
+  <div style="width:100%; max-width:820px; text-align:center; margin-top:12px;">
+    <button id="restartBtn" style="display:none;">🔄 Nouvelle évaluation</button>
+    <div id="saveStatus" style="margin-top:8px; color:#444; font-size:0.95rem;"></div>
+  </div>
+
+  <p id="result" style="text-align:center; font-weight:700; margin-top:14px;"></p>
+  <p class="footer">© Formation Sécurité CACES® R482A – Quiz interactif</p>
+
+<script>
+/* ============================
+   CONFIG
+   ============================ */
+
+/* Nom visible du quiz */
+const QUIZ_NAME = "Les risques divers";
+
+/* URL Google Apps Script (fourni) */
+const RESULTS_ENDPOINT = "https://script.google.com/macros/s/AKfycbzSnnlxH2dCzkVqobrQX-E4n4lo-WcxoDvmLHr7cLn35d4xploO_K3p9tNuY0OweRsW/exec";
+
+/* ============================
+   QUESTIONS (source)
+   - tableau d'objets { text, answers[], correct }
+   - on peut facilement modifier / ajouter des questions
+   ============================ */
+const allQuestions =[
+  {
+    "text": "Le risque mécanique regroupe les blessures liées aux pièces en mouvement",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les protections de machines peuvent être retirées pour faciliter l’accès",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Les vêtements amples peuvent se coincer dans les parties tournantes",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le graissage doit toujours se faire moteur en marche",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Une coupure d’énergie avant intervention est une mesure de sécurité essentielle",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les gants de manutention protègent contre les coupures et écrasements",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les outils ne présentent pas de danger mécanique",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Le risque mécanique peut être réduit par la maintenance préventive",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "L’engin doit être stabilisé et calé avant tout démontage de roue",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Travailler sous un engin levé sans chandelles est autorisé si la roue est retirée",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Le serrage au couple garantit la bonne fixation de la roue",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les outils pneumatiques doivent être utilisés avec précaution",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Il n’est pas nécessaire de vérifier le serrage après quelques heures d’utilisation",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Un sol instable augmente le risque d’accident pendant le levage",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Une roue peut être changée sans immobiliser l’engin",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Le port des EPI est obligatoire pendant le changement de roue",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les pièces du moteur restent chaudes longtemps après l’arrêt",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le contact avec l’huile chaude peut causer des brûlures graves",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les tuyaux hydrauliques ne présentent aucun danger thermique",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Les gants thermiques protègent contre les brûlures",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Un pot d’échappement chaud peut provoquer une brûlure instantanée",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les produits chimiques peuvent également brûler la peau",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Il est sans risque d’ouvrir un radiateur à chaud",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Les brûlures doivent toujours être signalées et soignées immédiatement",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les carburants sont des produits hautement inflammables",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les cigarettes sont interdites à proximité des zones de ravitaillement",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les étincelles peuvent déclencher un incendie",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les batteries peuvent exploser en cas de court-circuit",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le stockage des liquides inflammables peut se faire n’importe où",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Un extincteur adapté doit toujours être présent sur le chantier",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le nettoyage régulier des fuites de carburant limite les risques",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les flammes nues sont autorisées près des zones d’entretien",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Monter et descendre de l’engin doit se faire en utilisant les poignées et marches",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Sauter du poste de conduite est un comportement à risque",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les sols boueux augmentent le risque de glissade",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les chaussures de sécurité antidérapantes réduisent les chutes",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Un entretien régulier des accès améliore la sécurité",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les chutes ne concernent que le travail en hauteur",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Le port d’un casque peut limiter les conséquences d’une chute",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les chutes de plain-pied ne sont pas dangereuses",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Un câble endommagé doit être remplacé immédiatement",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les rallonges électriques ne doivent pas être déroulées pendant l’usage",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "L’eau et l’électricité représentent un danger mortel",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les interventions électriques sont réservées au personnel habilité",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Un câble qui chauffe peut indiquer une surcharge",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "On peut toucher une prise avec les mains mouillées sans danger",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Les équipements électriques doivent être vérifiés régulièrement",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les fusibles peuvent être remplacés par tout objet métallique",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "L’huile sous pression peut pénétrer la peau et causer de graves blessures",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Il est interdit de vérifier une fuite hydraulique avec la main",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les flexibles doivent être remplacés dès qu’ils présentent une usure",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Une rupture de flexible peut entraîner la chute de charges",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le circuit hydraulique doit être dépressurisé avant toute intervention",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les projections d’huile sont sans danger pour les yeux",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Le port des gants et lunettes est obligatoire pour toute maintenance",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les fuites hydrauliques sont inoffensives si elles sont petites",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "L’engin doit être arrêté et sécurisé avant toute intervention",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les opérations de maintenance nécessitent des EPI adaptés",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Un engin levé doit être maintenu par des chandelles ou supports",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les outils inadaptés peuvent provoquer des blessures",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les procédures du constructeur doivent toujours être respectées",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Une formation spécifique est nécessaire pour certaines opérations",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les vérifications quotidiennes ne font pas partie de la maintenance",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "On peut intervenir sur un engin sans débrancher la batterie",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Se laver les mains régulièrement réduit les risques de contamination",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Boire ou manger sur le poste de travail est sans risque",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Le port d’une tenue propre contribue à la prévention des maladies",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les blessures doivent être désinfectées et protégées immédiatement",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les sanitaires doivent être maintenus propres et accessibles",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le nettoyage des outils et équipements n’a pas d’impact sur l’hygiène",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Il est conseillé de stocker les vêtements de travail avec les vêtements personnels",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Les gants permettent d’éviter les contacts directs avec les produits nocifs",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Une bonne hygiène limite la propagation des infections sur le chantier",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "L’hygiène concerne uniquement les personnels de santé",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Les pictogrammes de danger signalent les propriétés dangereuses d’un produit",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le pictogramme avec une flamme indique un produit inflammable",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le symbole avec un crâne signifie un produit toxique",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Un produit corrosif peut provoquer des brûlures sur la peau",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les pictogrammes sont identiques sur tous les emballages dangereux",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le symbole avec un point d’exclamation indique un produit sans danger",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Les produits chimiques sans pictogramme ne nécessitent aucune précaution",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  },
+  {
+    "text": "Un produit comburant favorise la combustion",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Le symbole 'bouteille de gaz' indique un produit gazeux sous pression",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Vrai"
+  },
+  {
+    "text": "Les pictogrammes de danger sont optionnels sur les emballages professionnels",
+    "answers": ["Vrai", "Faux"],
+    "correct": "Faux"
+  }
+]
+ ;
+
+/* ============================
+   Variables d'état
+   ============================ */
+let selectedQuestions = [];
+let currentIndex = 0;
+let userAnswers = [];
+let candidateName = "";
+
+/* ============================
+   Utilitaires
+   ============================ */
+
+/**
+ * formate une date ISO en "JJ/MM/AAAA HH:MM:SS"
+ */
+function formatDateTime(isoString) {
+  const date = new Date(isoString);
+  const d = String(date.getDate()).padStart(2,'0');
+  const m = String(date.getMonth()+1).padStart(2,'0');
+  const y = date.getFullYear();
+  const hh = String(date.getHours()).padStart(2,'0');
+  const min = String(date.getMinutes()).padStart(2,'0');
+  const sec = String(date.getSeconds()).padStart(2,'0');
+  return `${d}/${m}/${y} ${hh}:${min}:${sec}`;
+}
+
+/**
+ * Renvoie N questions aléatoires en évitant celles déjà sorties récemment
+ * (stockées dans localStorage sous "usedQuestions").
+ */
+function getRandomQuestions(num) {
+  let used = JSON.parse(localStorage.getItem("usedQuestions") || "[]");
+  let available = allQuestions.filter(q => !used.includes(q.text));
+
+  // si plus assez d'items disponibles, on réinitialise la mémoire
+  if (available.length < num) {
+    used = [];
+    available = [...allQuestions];
+  }
+
+  // shuffle rapide et slice
+  available.sort(() => Math.random() - 0.5);
+  const selected = available.slice(0, num);
+  selected.forEach(q => used.push(q.text));
+  localStorage.setItem("usedQuestions", JSON.stringify(used));
+  return selected;
+}
+
+/* ============================
+   Affichage et navigation
+   ============================ */
+
+/**
+ * Affiche l'écran d'intro (saisie du nom)
+ * NOTE: on utilise .oninput pour ne pas empiler plusieurs event listeners
+ */
+function showIntro() {
+  document.getElementById('intro').style.display = 'flex';
+  document.getElementById('quiz').style.display = 'none';
+  document.getElementById('restartBtn').style.display = 'none';
+  document.getElementById('result').textContent = '';
+  document.getElementById('saveStatus').textContent = '';
+
+  const nameInput = document.getElementById('candidateName');
+  const startBtn = document.getElementById('startBtn');
+
+  // reset valeur et bouton
+  nameInput.value = "";
+  startBtn.disabled = true;
+
+  // affecte un seul handler (pas addEventListener multiple fois)
+  nameInput.oninput = () => {
+    startBtn.disabled = nameInput.value.trim() === "";
+  };
+}
+
+/**
+ * Démarre le quiz
+ */
+function startQuiz() {
+  candidateName = document.getElementById('candidateName').value.trim();
+  if (!candidateName) return;
+
+  // préparer interface
+  document.getElementById('intro').style.display = 'none';
+  document.getElementById('quiz').style.display = 'flex';
+  document.getElementById('restartBtn').style.display = 'none';
+  document.getElementById('saveStatus').textContent = '';
+
+  // tirer les questions, réinitialiser l'état
+  selectedQuestions = getRandomQuestions(20);
+  currentIndex = 0;
+  userAnswers = new Array(selectedQuestions.length).fill("");
+
+  // mettre à jour le sous-titre
+  document.getElementById('quizSubtitle').textContent = `Répondez à ${selectedQuestions.length} questions tirées au hasard`;
+
+  // afficher première question
+  renderQuestion();
+
+  // protéger contre retour arrière simple (optionnel)
+  try {
+    history.pushState(null, null, location.href);
+    window.addEventListener('popstate', () => history.pushState(null, null, location.href));
+  } catch(e) { /* ignore */ }
+}
+
+/**
+ * Affiche la question courante avec le bouton interne "Suivant/Terminer"
+ * Le bouton est rendu dans la carte et activé seulement après sélection.
+ */
+function renderQuestion() {
+  const q = selectedQuestions[currentIndex];
+
+  // construire les options (radio)
+  const optionsHtml = q.answers.map((a, idx) => {
+    // on ajoute un id unique pour le label-for si besoin
+    const inputId = `q${currentIndex}_opt${idx}`;
+    return `<label for="${inputId}">
+              <input id="${inputId}" type="radio" name="q" value="${a}">
+              ${a}
+            </label>`;
+  }).join("");
+
+  // injecter le HTML de la question + bouton interne
+  document.getElementById('quiz').innerHTML = `
+    <div class="question">
+      <p>⚙️ <strong>Question ${currentIndex + 1} :</strong> ${q.text}</p>
+      <div class="answers">
+        ${optionsHtml}
+      </div>
+
+      <!-- Bouton intégré dans la carte (Suivant / Terminer) -->
+      <div style="margin-top:15px; text-align:center;">
+        <button id="nextBtnInternal" disabled>
+          ${(currentIndex === selectedQuestions.length - 1) ? "🏁 Terminer" : "➡️ Suivant"}
+        </button>
+      </div>
+    </div>
+  `;
+
+  // récupération du bouton interne et association de l'action
+  const nextBtn = document.getElementById('nextBtnInternal');
+  nextBtn.addEventListener('click', nextQuestion);
+
+  // activer le bouton dès qu'une réponse est choisie
+  document.querySelectorAll('input[name="q"]').forEach(radio => {
+    radio.addEventListener('change', () => { nextBtn.disabled = false; });
+  });
+}
+
+/**
+ * Fonction appelée quand l'utilisateur clique sur le bouton 'Suivant' interne.
+ * Elle enregistre la réponse et navigue (ou termine).
+ */
+function nextQuestion() {
+  const selection = document.querySelector('input[name="q"]:checked');
+  if (!selection) return; // sécurité
+
+  // enregistrer la réponse
+  userAnswers[currentIndex] = selection.value;
+
+  // si on n'est pas à la dernière question, avancer
+  if (currentIndex < selectedQuestions.length - 1) {
+    currentIndex++;
+    renderQuestion();
+    return;
+  }
+
+  // sinon, fin du quiz : afficher résultats et envoyer au sheet
+  showResults();
+}
+
+/* ============================
+   Envoi des résultats (Google Sheets)
+   ============================ */
+
+/**
+ * Construit l'objet qui sera envoyé au serveur (Apps Script)
+ */
+function buildResultObject() {
+  const now = new Date();
+  let score = 0;
+  const details = selectedQuestions.map((q, i) => {
+    const given = userAnswers[i] || "";
+    if (given === q.correct) score++;
+    return { question: q.text, given: given, correct: q.correct };
+  });
+
+  return {
+    timestamp: now.toISOString(),
+    candidate: candidateName,
+    score: score,
+    total: selectedQuestions.length,
+    details: details,
+    quiz: QUIZ_NAME
+  };
+}
+
+/**
+ * Envoie les résultats vers l'endpoint Google Apps Script.
+ * NOTE: mode 'no-cors' utilisé pour compatibilité côté Apps Script (si besoin on peut améliorer).
+ */
+function sendResults() {
+  const payload = buildResultObject();
+  const statusEl = document.getElementById('saveStatus');
+
+  if (!RESULTS_ENDPOINT) {
+    statusEl.textContent = "Aucun endpoint configuré.";
+    return Promise.reject(new Error("Aucun endpoint configuré"));
+  }
+
+  statusEl.textContent = "Envoi en cours...";
+
+  return fetch(RESULTS_ENDPOINT, {
+    method: "POST",
+    mode: "no-cors", // garde ceci si ton Apps Script ne gère pas CORS
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  })
+  .then(() => {
+    // En mode no-cors, on ne peut pas lire la réponse ; on suppose que c'est OK
+    statusEl.textContent = "Envoi réussi ✔️";
+  })
+  .catch(err => {
+    statusEl.textContent = "Erreur envoi: " + err.message;
+    return Promise.reject(err);
+  });
+}
+
+/* ============================
+   Affichage final des résultats
+   ============================ */
+function showResults() {
+  // état de vérification
+  document.getElementById('quiz').innerHTML = `<div class="question"><p>⚙️ Vérification de vos réponses...</p></div>`;
+  document.getElementById('saveStatus').textContent = '';
+
+  // envoyer puis afficher le score (même si no-cors)
+  sendResults().then(() => {
+    const score = userAnswers.filter((ans, i) => ans === selectedQuestions[i].correct).length;
+    const timestamp = formatDateTime(new Date().toISOString());
+
+    document.getElementById('quiz').innerHTML = `
+      <div class="question">
+        <p>🏷️ Candidat : <strong>${candidateName}</strong></p>
+        <p>🏁 Résultat : <span style="color:var(--orange); font-weight:700;">${score}</span> / ${selectedQuestions.length}</p>
+        <p>⏱️ Réalisé le : <strong>${timestamp}</strong></p>
+      </div>
+    `;
+    document.getElementById('restartBtn').style.display = 'inline-block';
+  })
+  .catch((/*err*/) => {
+    // en cas d'erreur d'envoi on affiche le message d'erreur et on propose de revenir
+    document.getElementById('quiz').innerHTML = `<div class="question"><p>❌ Erreur lors de l'envoi des résultats. Veuillez réessayer.</p></div>`;
+    document.getElementById('restartBtn').style.display = 'inline-block';
+  });
+}
+
+/* ============================
+   Redémarrer / Initialisation
+   ============================ */
+function restartQuiz() {
+  showIntro();
+}
+
+/* Initialisation des handlers qui ne doivent être attachés qu'une fois */
+document.addEventListener('DOMContentLoaded', () => {
+  // bannière
+  document.getElementById('quizBanner').textContent = `🚧 ${QUIZ_NAME} 🚜`;
+
+  // bouton démarrer
+  document.getElementById('startBtn').addEventListener('click', startQuiz);
+
+  // bouton recommencer
+  document.getElementById('restartBtn').addEventListener('click', restartQuiz);
+
+  // afficher écran d'accueil
+  showIntro();
+});
+</script>
+</body>
+</html>
